@@ -63,6 +63,17 @@ export interface OrganizerSession {
   exp: number;
 }
 
+export interface ParticipantRecoverySession {
+  eventId: string;
+  eventSlug: string;
+  participantId: string;
+  participantName: string;
+  participantIdentifier: string;
+  assignmentId?: string;
+  drawnAt: string;
+  exp: number;
+}
+
 export interface DrawEvent {
   eventId: string;
   organizerId: string;

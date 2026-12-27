@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { appsScriptClient } from "@/lib/apps-script";
+import { appsScriptClient, BackendError } from "@/lib/apps-script";
 import { handleApiError } from "@/lib/api-helpers";
 import { generateId, verifyAccessCodeHash } from "@/lib/crypto";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import {
+  attachParticipantRecoveryCookie,
+  clearParticipantRecoveryCookie,
+  getParticipantRecoverySession,
+} from "@/lib/session";
 import { normalizeText } from "@/lib/validation";
 
 export async function POST(
@@ -21,12 +26,15 @@ export async function POST(
     );
   }
 
+  const { slug } = await context.params;
+
   try {
-    const { slug } = await context.params;
     const body = (await req.json()) as {
       participantId?: unknown;
+      participantName?: unknown;
       accessCode?: unknown;
       drawRequestId?: unknown;
+      useRecoveryToken?: unknown;
     };
 
     const participantId = normalizeText(body.participantId, 64);
@@ -37,9 +45,11 @@ export async function POST(
       );
     }
 
+    const bodyParticipantName = normalizeText(body.participantName ?? "", 120);
     const accessCode = normalizeText(body.accessCode ?? "", 32);
     const drawRequestId =
       normalizeText(body.drawRequestId ?? "", 80) || generateId("req");
+    const requestedRecovery = body.useRecoveryToken === true;
 
     // Brute-force guard per (slug, participantId)
     const lockoutKey = `draw-fail:${slug}:${participantId}`;
@@ -58,6 +68,65 @@ export async function POST(
         },
         { status: 409 }
       );
+    }
+
+    const recoverySession = await getParticipantRecoverySession(slug);
+    const hasMatchingRecoveryCookie = Boolean(
+      recoverySession &&
+        recoverySession.eventId === participantRecord.eventId &&
+        recoverySession.participantId === participantId &&
+        participantRecord.hasDrawn &&
+        (!participantRecord.drawnAt ||
+          participantRecord.drawnAt === recoverySession.drawnAt) &&
+        (!participantRecord.assignmentId ||
+          !recoverySession.assignmentId ||
+          participantRecord.assignmentId === recoverySession.assignmentId)
+    );
+
+    if (requestedRecovery && !hasMatchingRecoveryCookie) {
+      const staleRes = NextResponse.json(
+        {
+          error: participantRecord.verificationEnabled
+            ? "Your saved draw session is no longer valid. Please enter your private access code."
+            : "Your saved draw session is no longer valid. Please contact the organizer or perform a fresh draw if the event was reset.",
+          code: "RECOVERY_TOKEN_INVALID",
+        },
+        { status: 403 }
+      );
+      clearParticipantRecoveryCookie(staleRes, slug);
+      return staleRes;
+    }
+
+    if (hasMatchingRecoveryCookie && recoverySession) {
+      const result = await appsScriptClient.completeDraw({
+        slug,
+        participantId,
+        drawRequestId,
+        allowExistingRetrieval: true,
+        expectedAssignmentId: recoverySession.assignmentId,
+        expectedDrawnAt: recoverySession.drawnAt,
+      });
+
+      const response = NextResponse.json(result);
+      attachParticipantRecoveryCookie(response, {
+        eventId: participantRecord.eventId,
+        eventSlug: slug,
+        participantId,
+        participantName:
+          participantRecord.participantName ||
+          recoverySession.participantName ||
+          bodyParticipantName,
+        participantIdentifier:
+          participantRecord.participantIdentifier ??
+          recoverySession.participantIdentifier ??
+          "",
+        assignmentId:
+          result.assignmentId ||
+          participantRecord.assignmentId ||
+          recoverySession.assignmentId,
+        drawnAt: result.drawnAt || recoverySession.drawnAt,
+      });
+      return response;
     }
 
     if (participantRecord.verificationEnabled) {
@@ -124,7 +193,7 @@ export async function POST(
       });
     }
 
-    // Verified participants may retrieve their existing result; unverified groups cannot recover by name alone.
+    // Verified participants may retrieve their existing result; unverified groups cannot recover by name alone from another browser.
     const result = await appsScriptClient.completeDraw({
       slug,
       participantId,
@@ -132,8 +201,29 @@ export async function POST(
       allowExistingRetrieval: participantRecord.verificationEnabled,
     });
 
-    return NextResponse.json(result);
+    const response = NextResponse.json(result);
+    if (result.drawnAt) {
+      attachParticipantRecoveryCookie(response, {
+        eventId: participantRecord.eventId,
+        eventSlug: slug,
+        participantId,
+        participantName:
+          participantRecord.participantName || bodyParticipantName,
+        participantIdentifier: participantRecord.participantIdentifier || "",
+        assignmentId: result.assignmentId || participantRecord.assignmentId,
+        drawnAt: result.drawnAt,
+      });
+    }
+    return response;
   } catch (err) {
+    if (
+      err instanceof BackendError &&
+      (err.code === "RECOVERY_TOKEN_INVALID" || err.status === 404)
+    ) {
+      const errRes = handleApiError(err);
+      clearParticipantRecoveryCookie(errRes, slug);
+      return errRes;
+    }
     return handleApiError(err);
   }
 }

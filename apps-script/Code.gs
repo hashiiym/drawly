@@ -1112,12 +1112,16 @@ function handleGetParticipantForDraw(data) {
 
   var assignmentRows = readAllRows(assignmentsSheet);
   var hasDrawn = false;
+  var assignmentId = "";
+  var drawnAt = "";
   for (var a = 0; a < assignmentRows.length; a++) {
     if (
       String(assignmentRows[a][1]) === eventId &&
       String(assignmentRows[a][2]) === String(data.participantId)
     ) {
+      assignmentId = String(assignmentRows[a][0] || "");
       hasDrawn = String(assignmentRows[a][4]) === "completed";
+      drawnAt = hasDrawn ? String(assignmentRows[a][5] || "") : "";
       break;
     }
   }
@@ -1132,8 +1136,12 @@ function handleGetParticipantForDraw(data) {
     status: status,
     verificationEnabled: verificationEnabled,
     participantId: String(foundParticipant[0]),
+    participantName: String(foundParticipant[2] || ""),
+    participantIdentifier: String(foundParticipant[3] || ""),
     accessCodeHash: String(foundParticipant[4] || ""),
     hasDrawn: hasDrawn,
+    assignmentId: assignmentId,
+    drawnAt: drawnAt,
     lockedOut: lockedOut,
     retryAfterSeconds: lockedOut ? 900 : 0,
   };
@@ -1235,9 +1243,23 @@ function handleCompleteDraw(data) {
   var existingRequestId = String(assignmentRow[6] || "");
 
   if (currentStatus === "completed") {
+    if (
+      (data.expectedAssignmentId &&
+        String(assignmentRow[0]) !== String(data.expectedAssignmentId)) ||
+      (data.expectedDrawnAt &&
+        String(assignmentRow[5] || "") !== String(data.expectedDrawnAt))
+    ) {
+      throw createAppError(
+        "RECOVERY_TOKEN_INVALID",
+        "Your saved draw session is no longer valid for this event.",
+        403
+      );
+    }
+
     // Idempotent network retry of the exact same request
     if (data.drawRequestId && existingRequestId === String(data.drawRequestId)) {
       return {
+        assignmentId: String(assignmentRow[0]),
         recipientName: recipient.name,
         recipientIdentifier: recipient.identifier,
         drawnAt: String(assignmentRow[5] || ""),
@@ -1247,6 +1269,7 @@ function handleCompleteDraw(data) {
 
     if (data.allowExistingRetrieval) {
       return {
+        assignmentId: String(assignmentRow[0]),
         recipientName: recipient.name,
         recipientIdentifier: recipient.identifier,
         drawnAt: String(assignmentRow[5] || ""),
@@ -1257,6 +1280,14 @@ function handleCompleteDraw(data) {
     throw createAppError(
       "ALREADY_DRAWN",
       "This participant has already completed their draw. Result recovery is disabled when access codes are turned off.",
+      403
+    );
+  }
+
+  if (data.expectedAssignmentId || data.expectedDrawnAt) {
+    throw createAppError(
+      "RECOVERY_TOKEN_INVALID",
+      "Your saved draw session is no longer valid because the event was reset.",
       403
     );
   }
@@ -1273,6 +1304,7 @@ function handleCompleteDraw(data) {
     .setValues([updatedRow]);
 
   return {
+    assignmentId: String(updatedRow[0]),
     recipientName: recipient.name,
     recipientIdentifier: recipient.identifier,
     drawnAt: now,

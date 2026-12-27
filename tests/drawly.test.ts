@@ -21,9 +21,12 @@ import {
 import {
   generateAccessCode,
   generateEventSlug,
+  getParticipantRecoveryCookieName,
   hashAccessCode,
+  sealParticipantRecoveryToken,
   sealSessionToken,
   signAppsScriptPayload,
+  unsealParticipantRecoveryToken,
   unsealSessionToken,
   verifyAccessCodeHash,
 } from "../src/lib/crypto";
@@ -213,6 +216,48 @@ test("Organizer session sealing and unsealing rejects tampering and expiry", () 
     exp: Date.now() - 1000,
   });
   assert.equal(unsealSessionToken(expired), null);
+});
+
+test("Participant recovery token is event-scoped, tamper-proof, and expires cleanly", () => {
+  const cookieA = getParticipantRecoveryCookieName("event-alpha-1111");
+  const cookieB = getParticipantRecoveryCookieName("event-beta-2222");
+  assert.notEqual(cookieA, cookieB);
+  assert.ok(cookieA.startsWith("drawly_rec_"));
+
+  const token = sealParticipantRecoveryToken({
+    eventId: "evt_alpha",
+    eventSlug: "event-alpha-1111",
+    participantId: "prt_01",
+    participantName: "Fathima",
+    participantIdentifier: "03",
+    assignmentId: "asn_999",
+    drawnAt: "2026-12-27T12:00:00.000Z",
+    exp: Date.now() + 60_000,
+  });
+
+  const valid = unsealParticipantRecoveryToken(token, "event-alpha-1111");
+  assert.ok(valid);
+  assert.equal(valid.participantId, "prt_01");
+  assert.equal(valid.assignmentId, "asn_999");
+
+  // Cross-event slug rejection
+  assert.equal(unsealParticipantRecoveryToken(token, "event-beta-2222"), null);
+
+  // Tamper rejection
+  const tampered = token.slice(0, -2) + (token.endsWith("a") ? "b" : "a");
+  assert.equal(unsealParticipantRecoveryToken(tampered, "event-alpha-1111"), null);
+
+  // Expiry rejection
+  const expired = sealParticipantRecoveryToken({
+    eventId: "evt_alpha",
+    eventSlug: "event-alpha-1111",
+    participantId: "prt_01",
+    participantName: "Fathima",
+    participantIdentifier: "03",
+    drawnAt: "2026-12-27T12:00:00.000Z",
+    exp: Date.now() - 1000,
+  });
+  assert.equal(unsealParticipantRecoveryToken(expired, "event-alpha-1111"), null);
 });
 
 test("Appearance validation blocks unsafe URLs and preserves readable contrast", () => {

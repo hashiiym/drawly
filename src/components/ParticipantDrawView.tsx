@@ -18,6 +18,11 @@ interface ParticipantDrawViewProps {
   verificationEnabled: boolean;
   themeConfig: ThemeConfig;
   textConfig: TextConfig;
+  recognizedParticipant?: {
+    participantId: string;
+    name: string;
+    identifier: string;
+  } | null;
   isPreview?: boolean;
   previewScreen?: "draw" | "result";
   previewSampleName?: string;
@@ -29,14 +34,29 @@ export function ParticipantDrawView({
   verificationEnabled,
   themeConfig,
   textConfig,
+  recognizedParticipant = null,
   isPreview = false,
   previewScreen = "draw",
   previewSampleName = "Fathima",
 }: ParticipantDrawViewProps) {
-  const [query, setQuery] = useState("");
+  const [recognized, setRecognized] = useState(recognizedParticipant);
+  const [query, setQuery] = useState(() =>
+    !isPreview && status === "active" && recognizedParticipant
+      ? recognizedParticipant.name
+      : ""
+  );
   const [matches, setMatches] = useState<PublicParticipantMatch[]>([]);
   const [searching, setSearching] = useState(false);
-  const [selected, setSelected] = useState<PublicParticipantMatch | null>(null);
+  const [selected, setSelected] = useState<PublicParticipantMatch | null>(() =>
+    !isPreview && status === "active" && recognizedParticipant
+      ? {
+          participantId: recognizedParticipant.participantId,
+          name: recognizedParticipant.name,
+          identifier: recognizedParticipant.identifier,
+          hasDrawn: true,
+        }
+      : null
+  );
   const [accessCode, setAccessCode] = useState("");
   const [drawing, setDrawing] = useState(false);
   const [error, setError] = useState("");
@@ -149,6 +169,12 @@ export function ParticipantDrawView({
     setError("");
   }
 
+  const isRecognizedSelection =
+    !isPreview &&
+    Boolean(
+      recognized && selected && selected.participantId === recognized.participantId
+    );
+
   async function handleDraw(e: React.FormEvent) {
     e.preventDefault();
     if (isPreview) return;
@@ -157,7 +183,7 @@ export function ParticipantDrawView({
       setError("Please search and select your registered name.");
       return;
     }
-    if (verificationEnabled && !accessCode.trim()) {
+    if (!isRecognizedSelection && verificationEnabled && !accessCode.trim()) {
       setError("Please enter your private access code.");
       return;
     }
@@ -172,8 +198,10 @@ export function ParticipantDrawView({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             participantId: selected.participantId,
-            accessCode: accessCode.trim(),
+            participantName: selected.name,
+            accessCode: isRecognizedSelection ? "" : accessCode.trim(),
             drawRequestId: drawRequestIdRef.current,
+            useRecoveryToken: isRecognizedSelection,
           }),
         }
       );
@@ -181,12 +209,21 @@ export function ParticipantDrawView({
         recipientName?: string;
         recipientIdentifier?: string;
         alreadyDrawn?: boolean;
+        code?: string;
         error?: string;
       };
       if (!res.ok || !data.recipientName) {
+        if (data.code === "RECOVERY_TOKEN_INVALID") {
+          setRecognized(null);
+        }
         throw new Error(data.error || "Unable to complete draw.");
       }
 
+      setRecognized({
+        participantId: selected.participantId,
+        name: selected.name,
+        identifier: selected.identifier,
+      });
       setResult({
         recipientName: data.recipientName,
         recipientIdentifier: data.recipientIdentifier || "",
@@ -549,7 +586,8 @@ export function ParticipantDrawView({
                 )}
               </div>
 
-              {verificationEnabled && (isPreview || selected) && (
+              {verificationEnabled &&
+                (isPreview || (selected && !isRecognizedSelection)) && (
                 <div className="space-y-1.5">
                   <div className="relative">
                     <Lock
@@ -593,7 +631,11 @@ export function ParticipantDrawView({
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-45 cursor-pointer"
               >
                 {drawing && <Loader2 className="h-4 w-4 animate-spin" />}
-                <span>{textConfig.drawButtonText || "Draw Name"}</span>
+                <span>
+                  {isRecognizedSelection
+                    ? "View My Result"
+                    : textConfig.drawButtonText || "Draw Name"}
+                </span>
               </button>
             </form>
           )

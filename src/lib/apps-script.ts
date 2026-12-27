@@ -366,8 +366,12 @@ export const appsScriptClient = {
       status: EventStatus;
       verificationEnabled: boolean;
       participantId: string;
+      participantName?: string;
+      participantIdentifier?: string;
       accessCodeHash: string;
       hasDrawn: boolean;
+      assignmentId?: string;
+      drawnAt?: string;
       lockedOut?: boolean;
       retryAfterSeconds?: number;
     }>("getParticipantForDraw", input);
@@ -407,8 +411,11 @@ export const appsScriptClient = {
     participantId: string;
     drawRequestId: string;
     allowExistingRetrieval: boolean;
+    expectedAssignmentId?: string;
+    expectedDrawnAt?: string;
   }) {
     return callAppsScript<{
+      assignmentId?: string;
       recipientName: string;
       recipientIdentifier: string;
       drawnAt: string;

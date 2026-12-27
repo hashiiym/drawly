@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { appsScriptClient, BackendError } from "@/lib/apps-script";
 import { DEFAULT_TEXT_CONFIG, DEFAULT_THEME_CONFIG } from "@/lib/constants";
+import { getParticipantRecoverySession } from "@/lib/session";
 import { validateTextConfig, validateThemeConfig } from "@/lib/validation";
 import { ParticipantDrawView } from "@/components/ParticipantDrawView";
 
@@ -17,7 +18,10 @@ export async function generateMetadata({
     const event = await appsScriptClient.getPublicEventBySlug(slug);
     return {
       title: `${event.appearance.textConfig.eventTitle || event.eventName} — Drawly`,
-      description: event.appearance.textConfig.description || event.description || undefined,
+      description:
+        event.appearance.textConfig.description ||
+        event.description ||
+        undefined,
     };
   } catch {
     return { title: "Drawly Event" };
@@ -52,6 +56,43 @@ export default async function PublicDrawPage({
     );
   }
 
+  let recognizedParticipant: {
+    participantId: string;
+    name: string;
+    identifier: string;
+  } | null = null;
+
+  if (publicEvent.status === "active") {
+    const recovery = await getParticipantRecoverySession(slug);
+    if (recovery && recovery.eventId === publicEvent.eventId) {
+      try {
+        const record = await appsScriptClient.getParticipantForDraw({
+          slug,
+          participantId: recovery.participantId,
+        });
+        const stillValid =
+          record.status === "active" &&
+          record.hasDrawn &&
+          (!record.drawnAt || record.drawnAt === recovery.drawnAt) &&
+          (!record.assignmentId ||
+            !recovery.assignmentId ||
+            record.assignmentId === recovery.assignmentId);
+
+        if (stillValid) {
+          recognizedParticipant = {
+            participantId: recovery.participantId,
+            name: record.participantName || recovery.participantName,
+            identifier:
+              record.participantIdentifier ?? recovery.participantIdentifier ?? "",
+          };
+        }
+      } catch {
+        // Stale or deleted participant/event — ignore recovery token
+        recognizedParticipant = null;
+      }
+    }
+  }
+
   let safeTheme = DEFAULT_THEME_CONFIG;
   try {
     safeTheme = validateThemeConfig(publicEvent.appearance?.themeConfig);
@@ -73,6 +114,7 @@ export default async function PublicDrawPage({
           verificationEnabled={publicEvent.verificationEnabled}
           themeConfig={safeTheme}
           textConfig={safeText}
+          recognizedParticipant={recognizedParticipant}
         />
       </div>
     </main>
