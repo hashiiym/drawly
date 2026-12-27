@@ -124,10 +124,17 @@ export function ParticipantDrawView({
     setQuery(p.name);
     setMatches([]);
     setError("");
-    drawRequestIdRef.current =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (typeof crypto !== "undefined" && crypto.randomUUID) {
+      drawRequestIdRef.current = crypto.randomUUID();
+    } else if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      drawRequestIdRef.current = Array.from(bytes, (b) =>
+        b.toString(16).padStart(2, "0")
+      ).join("");
+    } else {
+      drawRequestIdRef.current = `${Date.now()}-${performance.now()}`;
+    }
   }
 
   function handleClearSelection() {

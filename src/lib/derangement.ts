@@ -6,9 +6,11 @@ export interface DerangementPair {
 }
 
 /**
- * Generates a cryptographically secure random derangement over participant IDs.
+ * Generates a cryptographically secure uniformly random derangement over participant IDs.
  * Every participant gives to one recipient, receives from one giver, and never draws themselves.
- * Uses rejection-sampled Fisher-Yates (uniform over all derangements D_n) with a Sattolo fallback.
+ *
+ * Uses an unbiased Fisher-Yates shuffle with rejection sampling via Node.js `crypto.randomInt`.
+ * Every valid derangement in D_n has an exact probability of 1 / |D_n|, with no cycle bias.
  */
 export function generateSecureDerangement(
   participantIds: string[]
@@ -23,10 +25,7 @@ export function generateSecureDerangement(
     throw new Error("Participant IDs must be unique.");
   }
 
-  // Rejection sampling over Fisher-Yates shuffles gives a mathematically uniform derangement.
-  // Probability of a random permutation being a derangement is ~1/e (~36.8%), so expected attempts ~2.72.
-  const MAX_REJECTION_ATTEMPTS = 256;
-  for (let attempt = 0; attempt < MAX_REJECTION_ATTEMPTS; attempt++) {
+  while (true) {
     const shuffled = [...participantIds];
     let hasFixedPoint = false;
 
@@ -35,16 +34,15 @@ export function generateSecureDerangement(
       const tmp = shuffled[i];
       shuffled[i] = shuffled[j];
       shuffled[j] = tmp;
-    }
 
-    for (let i = 0; i < n; i++) {
+      // Index i is now final; abort immediately if it maps to itself.
       if (shuffled[i] === participantIds[i]) {
         hasFixedPoint = true;
         break;
       }
     }
 
-    if (!hasFixedPoint) {
+    if (!hasFixedPoint && shuffled[0] !== participantIds[0]) {
       const pairs = participantIds.map((giverId, idx) => ({
         giverId,
         recipientId: shuffled[idx],
@@ -53,22 +51,6 @@ export function generateSecureDerangement(
       return pairs;
     }
   }
-
-  // Guaranteed O(n) fallback using Sattolo's algorithm (produces a random single-cycle derangement).
-  const cycle = [...participantIds];
-  for (let i = n - 1; i > 0; i--) {
-    const j = randomInt(0, i); // strictly < i
-    const tmp = cycle[i];
-    cycle[i] = cycle[j];
-    cycle[j] = tmp;
-  }
-
-  const pairs = participantIds.map((giverId, idx) => ({
-    giverId,
-    recipientId: cycle[idx],
-  }));
-  validateDerangement(participantIds, pairs);
-  return pairs;
 }
 
 /**

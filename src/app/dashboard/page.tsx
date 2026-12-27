@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { appsScriptClient } from "@/lib/apps-script";
 import { getOrganizerSession } from "@/lib/session";
 import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
 import { DashboardClient } from "@/components/DashboardClient";
 import type { DrawEvent } from "@/types/drawly";
 
@@ -23,7 +24,7 @@ export default async function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-neutral-950">
+    <div className="drawly-brand-scope min-h-screen flex flex-col bg-[#FAF9F6] text-[#151515]">
       <Navbar
         organizer={{
           displayName: session.displayName,
@@ -31,9 +32,11 @@ export default async function DashboardPage() {
         }}
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-10 sm:px-12">
         <DashboardClient initialEvents={events} initialError={loadError} />
       </main>
+
+      <Footer />
     </div>
   );
 }

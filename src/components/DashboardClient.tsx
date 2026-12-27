@@ -35,17 +35,17 @@ export function DashboardClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-neutral-950">
+          <h1 className="text-2xl font-bold tracking-[-0.045em] text-[#151515] sm:text-3xl">
             Your Events
           </h1>
-          <p className="text-sm text-neutral-600">
+          <p className="text-sm text-[#696965]">
             Manage your draw events, monitor participation, and export results.
           </p>
         </div>
 
         <Link
           href="/create"
-          className="inline-flex items-center gap-2 rounded-md bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 transition-colors"
+          className="inline-flex items-center gap-2 rounded-[10px] bg-[#151515] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#2a2a2a] transition-colors duration-150"
         >
           <Plus className="h-4 w-4" />
           Create Event
@@ -59,26 +59,26 @@ export function DashboardClient({
       )}
 
       {initialEvents.length === 0 && !initialError ? (
-        <div className="rounded-lg border border-neutral-200 bg-white px-6 py-14 text-center space-y-3">
-          <p className="text-sm font-medium text-neutral-900">
+        <div className="rounded-2xl border border-[#E4E2DD] bg-white px-6 py-14 text-center space-y-3">
+          <p className="text-sm font-medium text-[#151515]">
             You haven&apos;t created any draw events yet.
           </p>
-          <p className="text-xs text-neutral-500">
+          <p className="text-xs text-[#696965]">
             Create an event, upload your CSV list, and share the draw link.
           </p>
           <div className="pt-2">
             <Link
               href="/create"
-              className="inline-flex items-center gap-1.5 rounded-md bg-neutral-950 px-4 py-2 text-xs font-medium text-white hover:bg-neutral-800"
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#151515] px-4 py-2 text-xs font-medium text-white hover:bg-[#2a2a2a] transition-colors duration-150"
             >
               Create your first draw
             </Link>
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white">
+        <div className="overflow-x-auto rounded-2xl border border-[#E4E2DD] bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-xs font-medium text-neutral-600">
+            <thead className="border-b border-[#E4E2DD] bg-[#FAF9F6] text-xs font-medium text-[#696965]">
               <tr>
                 <th className="px-4 py-3">Event</th>
                 <th className="px-4 py-3">Status</th>

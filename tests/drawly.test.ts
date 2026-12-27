@@ -64,6 +64,25 @@ test("Derangement rejects fewer than 2 participants", () => {
   assert.throws(() => generateSecureDerangement([]));
 });
 
+test("Derangement samples all 9 derangements for N=4 including disjoint 2-cycles (no Sattolo single-cycle bias)", () => {
+  const ids = ["A", "B", "C", "D"];
+  const seen = new Set<string>();
+  let disjointTwoCycleCount = 0;
+
+  for (let i = 0; i < 400; i++) {
+    const pairs = generateSecureDerangement(ids);
+    const map = new Map(pairs.map((p) => [p.giverId, p.recipientId]));
+    seen.add(ids.map((id) => map.get(id)).join(""));
+    const firstRecipient = map.get("A")!;
+    if (map.get(firstRecipient) === "A") {
+      disjointTwoCycleCount++;
+    }
+  }
+
+  assert.equal(seen.size, 9);
+  assert.ok(disjointTwoCycleCount > 0);
+});
+
 test("CSV parsing preserves leading zeros, normalizes whitespace, removes empty rows, and supports Unicode", () => {
   const csv = [
     "name,roll_number",

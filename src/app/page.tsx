@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getOrganizerSession } from "@/lib/session";
 import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
 import { JoinDrawForm } from "@/components/JoinDrawForm";
 
 export default async function HomePage({
@@ -12,7 +13,7 @@ export default async function HomePage({
   const params = await searchParams;
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-neutral-950">
+    <div className="drawly-brand-scope min-h-screen flex flex-col bg-[#FAF9F6] text-[#151515]">
       <Navbar
         organizer={
           session
@@ -21,38 +22,38 @@ export default async function HomePage({
         }
       />
 
-      <main className="flex-1 flex items-center justify-center px-4 py-16 sm:px-6">
-        <div className="w-full max-w-2xl space-y-8">
+      <main className="flex-1 flex items-center justify-center px-6 py-16 sm:px-12">
+        <div className="w-full max-w-2xl rounded-2xl border border-[#E4E2DD] bg-white p-8 sm:p-12 space-y-8">
           {params.auth_error && (
-            <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            <div
+              role="alert"
+              className="rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
               {params.auth_error}
             </div>
           )}
 
           <div className="space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
-              Drawly
-            </p>
-            <h1 className="text-4xl font-bold tracking-tight text-neutral-950 sm:text-5xl">
+            <h1 className="text-4xl font-bold tracking-[-0.045em] text-[#151515] sm:text-5xl">
               A simpler way to draw.
             </h1>
-            <p className="text-lg text-neutral-600">
+            <p className="text-lg text-[#696965]">
               Create a draw. Share a link. Let everyone pick.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             {session ? (
               <Link
                 href="/create"
-                className="inline-flex items-center justify-center rounded-md bg-neutral-950 px-5 py-3 text-sm font-medium text-white hover:bg-neutral-800 transition-colors"
+                className="inline-flex items-center justify-center rounded-[10px] bg-[#151515] px-5 py-3 text-sm font-medium text-white hover:bg-[#2a2a2a] transition-colors duration-150"
               >
                 Create a Draw
               </Link>
             ) : (
               <a
                 href="/api/auth/google?next=/create"
-                className="inline-flex items-center justify-center rounded-md bg-neutral-950 px-5 py-3 text-sm font-medium text-white hover:bg-neutral-800 transition-colors"
+                className="inline-flex items-center justify-center rounded-[10px] bg-[#151515] px-5 py-3 text-sm font-medium text-white hover:bg-[#2a2a2a] transition-colors duration-150"
               >
                 Create a Draw
               </a>
@@ -63,14 +64,14 @@ export default async function HomePage({
             {session ? (
               <Link
                 href="/dashboard"
-                className="inline-flex items-center justify-center px-3 py-3 text-sm font-medium text-neutral-600 hover:text-neutral-950 transition-colors"
+                className="inline-flex items-center justify-center px-3 py-3 text-sm font-medium text-[#696965] hover:text-[#151515] transition-colors duration-150"
               >
                 Go to Dashboard
               </Link>
             ) : (
               <a
                 href="/api/auth/google?next=/dashboard"
-                className="inline-flex items-center justify-center px-3 py-3 text-sm font-medium text-neutral-600 hover:text-neutral-950 transition-colors"
+                className="inline-flex items-center justify-center px-3 py-3 text-sm font-medium text-[#696965] hover:text-[#151515] transition-colors duration-150"
               >
                 Organizer sign-in
               </a>
@@ -78,6 +79,8 @@ export default async function HomePage({
           </div>
         </div>
       </main>
+
+      <Footer />
     </div>
   );
 }

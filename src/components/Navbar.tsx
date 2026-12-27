@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LogOut } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 
 interface NavbarProps {
   organizer?: {
@@ -13,17 +14,7 @@ interface NavbarProps {
 }
 
 export function DrawlyWordmark() {
-  return (
-    <span className="inline-flex items-center gap-2 font-semibold tracking-tight text-neutral-950">
-      <span
-        aria-hidden="true"
-        className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-neutral-900 bg-neutral-950 text-xs font-bold text-white"
-      >
-        D
-      </span>
-      <span className="text-base">Drawly</span>
-    </span>
-  );
+  return <BrandLogo variant="lockup" surface="light" width={116} />;
 }
 
 export function Navbar({ organizer }: NavbarProps) {
@@ -42,28 +33,35 @@ export function Navbar({ organizer }: NavbarProps) {
   }
 
   return (
-    <header className="border-b border-neutral-200 bg-white">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="hover:opacity-80 transition-opacity">
-          <DrawlyWordmark />
+    <header className="border-b border-[#E4E2DD] bg-white/90 backdrop-blur-sm">
+      <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-6 sm:px-12">
+        <Link
+          href="/"
+          aria-label="Drawly home"
+          className="py-1.5 pr-2 hover:opacity-80 transition-opacity duration-150"
+        >
+          <BrandLogo variant="lockup" surface="light" width={116} />
         </Link>
 
-        <nav className="flex items-center gap-3 sm:gap-4">
+        <nav
+          aria-label="Primary navigation"
+          className="flex items-center gap-2.5 sm:gap-3.5"
+        >
           {organizer ? (
             <>
               <Link
                 href="/dashboard"
-                className="text-sm font-medium text-neutral-700 hover:text-neutral-950 transition-colors"
+                className="rounded-[10px] px-2.5 py-2 text-sm font-medium text-[#696965] hover:text-[#151515] transition-colors duration-150"
               >
                 Dashboard
               </Link>
               <Link
                 href="/create"
-                className="rounded-md bg-neutral-950 px-3.5 py-2 text-sm font-medium text-white hover:bg-neutral-800 transition-colors"
+                className="rounded-[10px] bg-[#151515] px-4 py-2 text-sm font-medium text-white hover:bg-[#2a2a2a] transition-colors duration-150"
               >
                 Create Event
               </Link>
-              <span className="hidden text-xs text-neutral-500 sm:inline">
+              <span className="hidden text-xs font-medium text-[#696965] md:inline">
                 {organizer.displayName}
               </span>
               <button
@@ -71,7 +69,8 @@ export function Navbar({ organizer }: NavbarProps) {
                 onClick={handleLogout}
                 disabled={signingOut}
                 title="Sign out"
-                className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 px-2.5 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50 transition-colors disabled:opacity-50"
+                aria-label="Sign out"
+                className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#E4E2DD] bg-white px-3 py-2 text-xs font-medium text-[#151515] hover:bg-[#FAF9F6] transition-colors duration-150 disabled:opacity-50"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Sign out</span>
@@ -80,7 +79,7 @@ export function Navbar({ organizer }: NavbarProps) {
           ) : (
             <a
               href="/api/auth/google?next=/dashboard"
-              className="rounded-md border border-neutral-300 px-3.5 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-50 transition-colors"
+              className="rounded-[10px] border border-[#E4E2DD] bg-white px-4 py-2 text-sm font-medium text-[#151515] hover:border-[#151515]/40 hover:bg-[#FAF9F6] transition-colors duration-150"
             >
               Organizer sign-in
             </a>

@@ -34,7 +34,7 @@ export function JoinDrawForm() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center justify-center rounded-md border border-neutral-300 bg-white px-5 py-3 text-sm font-medium text-neutral-900 hover:bg-neutral-50 transition-colors"
+        className="inline-flex items-center justify-center rounded-[10px] border border-[#E4E2DD] bg-white px-5 py-3 text-sm font-medium text-[#151515] hover:border-[#151515]/40 hover:bg-white/80 transition-colors duration-150 cursor-pointer"
       >
         Join a Draw
       </button>
@@ -46,6 +46,7 @@ export function JoinDrawForm() {
       <div className="flex items-center gap-2">
         <input
           type="text"
+          aria-label="Event link or code"
           value={input}
           onChange={(e) => {
             setInput(e.target.value);
@@ -53,17 +54,21 @@ export function JoinDrawForm() {
           }}
           placeholder="Paste event link or code (e.g. team-draw-a1b2)"
           autoFocus
-          className="flex-1 rounded-md border border-neutral-300 bg-white px-3.5 py-2.5 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none"
+          className="flex-1 rounded-[10px] border border-[#E4E2DD] bg-white px-3.5 py-2.5 text-sm text-[#151515] placeholder:text-[#696965]/70 focus:border-[#151515] focus:outline-none"
         />
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 rounded-md bg-neutral-950 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 transition-colors"
+          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[#151515] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#2a2a2a] transition-colors duration-150 cursor-pointer"
         >
           <span>Join</span>
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
     </form>
   );
 }

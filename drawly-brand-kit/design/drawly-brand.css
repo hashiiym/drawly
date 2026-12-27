@@ -1,0 +1,28 @@
+/* Scoped brand tokens; import once. Do not override event-specific colours. */
+:root {
+  --drawly-ink: #151515;
+  --drawly-paper: #FAF9F6;
+  --drawly-white: #FFFFFF;
+  --drawly-muted: #696965;
+  --drawly-border: #E4E2DD;
+  --drawly-signal: #D7FA52;
+  --drawly-bg: var(--drawly-paper);
+  --drawly-fg: var(--drawly-ink);
+  --drawly-surface: var(--drawly-white);
+  --drawly-font: Geist, Inter, system-ui, sans-serif;
+  --drawly-radius-control: 10px;
+  --drawly-radius-card: 16px;
+  --drawly-motion: 150ms cubic-bezier(.2,.8,.2,1);
+}
+[data-theme="dark"] {
+  --drawly-bg: #151515;
+  --drawly-fg: #FFFFFF;
+  --drawly-surface: #202020;
+  --drawly-muted: #B5B5B0;
+  --drawly-border: #3A3A3A;
+}
+/* Scope these classes to platform UI, not organizer-customized event pages. */
+.drawly-brand-scope { font-family: var(--drawly-font); color: var(--drawly-fg); background: var(--drawly-bg); }
+.drawly-brand-scope :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.drawly-logo { display: block; width: 140px; height: auto; }
+@media (prefers-reduced-motion: reduce) { .drawly-brand-scope *, .drawly-brand-scope *::before, .drawly-brand-scope *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }

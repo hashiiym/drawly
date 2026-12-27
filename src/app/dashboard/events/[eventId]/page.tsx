@@ -3,6 +3,7 @@ import { appsScriptClient, BackendError } from "@/lib/apps-script";
 import { DEFAULT_TEXT_CONFIG, DEFAULT_THEME_CONFIG } from "@/lib/constants";
 import { getOrganizerSession } from "@/lib/session";
 import { Navbar } from "@/components/Navbar";
+import { Footer } from "@/components/Footer";
 import { EventDashboardClient } from "@/components/EventDashboardClient";
 
 export const dynamic = "force-dynamic";
@@ -27,18 +28,19 @@ export default async function EventDashboardPage({
       notFound();
     }
     return (
-      <div className="min-h-screen bg-white text-neutral-950">
+      <div className="drawly-brand-scope min-h-screen flex flex-col bg-[#FAF9F6] text-[#151515]">
         <Navbar
           organizer={{
             displayName: session.displayName,
             email: session.email,
           }}
         />
-        <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-          <p className="text-sm text-red-600">
+        <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-12 sm:px-12">
+          <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
             {err instanceof Error ? err.message : "Failed to load event."}
-          </p>
+          </div>
         </main>
+        <Footer />
       </div>
     );
   }
@@ -57,7 +59,7 @@ export default async function EventDashboardPage({
   };
 
   return (
-    <div className="min-h-screen bg-white text-neutral-950">
+    <div className="drawly-brand-scope min-h-screen flex flex-col bg-[#FAF9F6] text-[#151515]">
       <Navbar
         organizer={{
           displayName: session.displayName,
@@ -65,13 +67,17 @@ export default async function EventDashboardPage({
         }}
       />
 
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <EventDashboardClient
-          initialEvent={data.event}
-          initialAppearance={appearance}
-          initialParticipants={data.participants}
-        />
+      <main className="flex-1 mx-auto w-full max-w-6xl px-6 py-10 sm:px-12">
+        <div className="rounded-2xl border border-[#E4E2DD] bg-white p-6 sm:p-8">
+          <EventDashboardClient
+            initialEvent={data.event}
+            initialAppearance={appearance}
+            initialParticipants={data.participants}
+          />
+        </div>
       </main>
+
+      <Footer />
     </div>
   );
 }
