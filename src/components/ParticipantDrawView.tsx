@@ -23,6 +23,15 @@ interface ParticipantDrawViewProps {
     name: string;
     identifier: string;
   } | null;
+  recoveryLinkInfo?: {
+    status: "valid" | "used_or_expired";
+    token?: string;
+    participant?: {
+      participantId: string;
+      name: string;
+      identifier: string;
+    };
+  } | null;
   isPreview?: boolean;
   previewScreen?: "draw" | "result";
   previewSampleName?: string;
@@ -35,24 +44,43 @@ export function ParticipantDrawView({
   themeConfig,
   textConfig,
   recognizedParticipant = null,
+  recoveryLinkInfo = null,
   isPreview = false,
   previewScreen = "draw",
   previewSampleName = "Fathima",
 }: ParticipantDrawViewProps) {
+  const initialPreselected =
+    !isPreview && status === "active"
+      ? recognizedParticipant ??
+        (recoveryLinkInfo?.status === "valid"
+          ? recoveryLinkInfo.participant ?? null
+          : null)
+      : null;
+
   const [recognized, setRecognized] = useState(recognizedParticipant);
-  const [query, setQuery] = useState(() =>
-    !isPreview && status === "active" && recognizedParticipant
-      ? recognizedParticipant.name
+  const [activeRecoveryLink, setActiveRecoveryLink] = useState(
+    !isPreview && status === "active" && recoveryLinkInfo?.status === "valid"
+      ? recoveryLinkInfo
+      : null
+  );
+  const [recoveryLinkNotice, setRecoveryLinkNotice] = useState(
+    !isPreview &&
+      status === "active" &&
+      recoveryLinkInfo?.status === "used_or_expired"
+      ? "This one-time recovery link has already been used or expired. Ask the organizer for a new recovery link if you still need your result."
       : ""
+  );
+  const [query, setQuery] = useState(() =>
+    initialPreselected ? initialPreselected.name : ""
   );
   const [matches, setMatches] = useState<PublicParticipantMatch[]>([]);
   const [searching, setSearching] = useState(false);
   const [selected, setSelected] = useState<PublicParticipantMatch | null>(() =>
-    !isPreview && status === "active" && recognizedParticipant
+    initialPreselected
       ? {
-          participantId: recognizedParticipant.participantId,
-          name: recognizedParticipant.name,
-          identifier: recognizedParticipant.identifier,
+          participantId: initialPreselected.participantId,
+          name: initialPreselected.name,
+          identifier: initialPreselected.identifier,
           hasDrawn: true,
         }
       : null
@@ -167,6 +195,7 @@ export function ParticipantDrawView({
     setMatches([]);
     setAccessCode("");
     setError("");
+    setRecoveryLinkNotice("");
   }
 
   const isRecognizedSelection =
@@ -174,6 +203,20 @@ export function ParticipantDrawView({
     Boolean(
       recognized && selected && selected.participantId === recognized.participantId
     );
+
+  const isLinkRecoverySelection =
+    !isPreview &&
+    Boolean(
+      activeRecoveryLink?.token &&
+        activeRecoveryLink.participant &&
+        selected &&
+        selected.participantId === activeRecoveryLink.participant.participantId
+    );
+
+  const isViewResultAction =
+    isRecognizedSelection ||
+    isLinkRecoverySelection ||
+    (!isPreview && verificationEnabled && Boolean(selected?.hasDrawn));
 
   async function handleDraw(e: React.FormEvent) {
     e.preventDefault();
@@ -183,6 +226,65 @@ export function ParticipantDrawView({
       setError("Please search and select your registered name.");
       return;
     }
+
+    if (isLinkRecoverySelection && activeRecoveryLink?.token) {
+      setDrawing(true);
+      setError("");
+      setRecoveryLinkNotice("");
+      try {
+        const res = await fetch(
+          `/api/public/events/${encodeURIComponent(eventSlug)}/recover`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              recoveryToken: activeRecoveryLink.token,
+              drawRequestId: drawRequestIdRef.current,
+            }),
+          }
+        );
+        const data = (await res.json()) as {
+          recipientName?: string;
+          recipientIdentifier?: string;
+          alreadyDrawn?: boolean;
+          code?: string;
+          error?: string;
+        };
+        if (!res.ok || !data.recipientName) {
+          if (
+            data.code === "RECOVERY_LINK_USED" ||
+            data.code === "RECOVERY_LINK_INVALID"
+          ) {
+            setActiveRecoveryLink(null);
+          }
+          throw new Error(
+            data.error || "Unable to recover your assigned name."
+          );
+        }
+
+        setActiveRecoveryLink(null);
+        setRecognized({
+          participantId: selected.participantId,
+          name: selected.name,
+          identifier: selected.identifier,
+        });
+        setResult({
+          recipientName: data.recipientName,
+          recipientIdentifier: data.recipientIdentifier || "",
+          alreadyDrawn: Boolean(data.alreadyDrawn),
+        });
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Could not recover your draw result."
+        );
+      } finally {
+        setDrawing(false);
+      }
+      return;
+    }
+
     if (!isRecognizedSelection && verificationEnabled && !accessCode.trim()) {
       setError("Please enter your private access code.");
       return;
@@ -190,6 +292,7 @@ export function ParticipantDrawView({
 
     setDrawing(true);
     setError("");
+    setRecoveryLinkNotice("");
     try {
       const res = await fetch(
         `/api/public/events/${encodeURIComponent(eventSlug)}/draw`,
@@ -566,28 +669,45 @@ export function ParticipantDrawView({
                   )}
 
                 {!isPreview && selected && (
-                  <div
-                    className="flex items-center justify-between px-3 py-2 border text-xs"
-                    style={{
-                      borderColor: subtleBorder,
-                      borderRadius,
-                      color: mutedText,
-                    }}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <Check className="h-3.5 w-3.5" />
-                      Selected:{" "}
-                      <strong style={{ color: safeTextColor }}>
-                        {selected.name}
-                        {selected.identifier ? ` (${selected.identifier})` : ""}
-                      </strong>
-                    </span>
+                  <div className="space-y-1.5">
+                    <div
+                      className="flex items-center justify-between px-3 py-2 border text-xs"
+                      style={{
+                        borderColor: subtleBorder,
+                        borderRadius,
+                        color: mutedText,
+                      }}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Check className="h-3.5 w-3.5" />
+                        Selected:{" "}
+                        <strong style={{ color: safeTextColor }}>
+                          {selected.name}
+                          {selected.identifier ? ` (${selected.identifier})` : ""}
+                        </strong>
+                      </span>
+                    </div>
+
+                    {selected.hasDrawn &&
+                      !isRecognizedSelection &&
+                      !isLinkRecoverySelection &&
+                      !verificationEnabled && (
+                        <p className="text-xs" style={{ color: mutedText }}>
+                          You have already completed your draw. To view your
+                          result again, open this link in the browser you
+                          originally used, or ask the organizer for a one-time
+                          recovery link.
+                        </p>
+                      )}
                   </div>
                 )}
               </div>
 
               {verificationEnabled &&
-                (isPreview || (selected && !isRecognizedSelection)) && (
+                (isPreview ||
+                  (selected &&
+                    !isRecognizedSelection &&
+                    !isLinkRecoverySelection)) && (
                 <div className="space-y-1.5">
                   <div className="relative">
                     <Lock
@@ -614,6 +734,12 @@ export function ParticipantDrawView({
                 </div>
               )}
 
+              {recoveryLinkNotice && !error && (
+                <p role="alert" className="text-xs font-medium text-amber-600">
+                  {recoveryLinkNotice}
+                </p>
+              )}
+
               {error && (
                 <p role="alert" className="text-xs text-red-500 font-medium">
                   {error}
@@ -632,7 +758,7 @@ export function ParticipantDrawView({
               >
                 {drawing && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>
-                  {isRecognizedSelection
+                  {isViewResultAction
                     ? "View My Result"
                     : textConfig.drawButtonText || "Draw Name"}
                 </span>

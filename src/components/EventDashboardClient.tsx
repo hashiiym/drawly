@@ -77,6 +77,12 @@ export function EventDashboardClient({
     name: string;
     code: string;
   } | null>(null);
+  const [recoveryLinkBanner, setRecoveryLinkBanner] = useState<{
+    name: string;
+    url: string;
+    expiresAt: string;
+  } | null>(null);
+  const [copiedRecoveryUrl, setCopiedRecoveryUrl] = useState(false);
 
   // Filters & pagination
   const [participantSearch, setParticipantSearch] = useState("");
@@ -347,6 +353,39 @@ export function EventDashboardClient({
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not regenerate code."
+      );
+    } finally {
+      setBusyAction("");
+    }
+  }
+
+  async function handleGenerateRecoveryLink(p: ParticipantRecord) {
+    setBusyAction(`rec-${p.participantId}`);
+    setError("");
+    setCopiedRecoveryUrl(false);
+    try {
+      const res = await fetch(
+        `/api/events/${event.eventId}/participants/${p.participantId}/recovery-link`,
+        { method: "POST" }
+      );
+      const data = (await res.json()) as {
+        recoveryUrl?: string;
+        expiresAt?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.recoveryUrl) {
+        throw new Error(data.error || "Failed to generate recovery link.");
+      }
+      setRecoveryLinkBanner({
+        name: p.name,
+        url: data.recoveryUrl,
+        expiresAt: data.expiresAt || "",
+      });
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Could not generate recovery link."
       );
     } finally {
       setBusyAction("");
@@ -719,6 +758,54 @@ export function EventDashboardClient({
             </div>
           )}
 
+          {recoveryLinkBanner && (
+            <div className="rounded-lg border border-neutral-300 bg-neutral-50 p-4 space-y-2.5 text-xs text-neutral-900">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Single-use recovery link for{" "}
+                  <strong>{recoveryLinkBanner.name}</strong> (valid for 24 hours,
+                  expires after one use):
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setRecoveryLinkBanner(null)}
+                  className="text-neutral-500 underline"
+                >
+                  Dismiss
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  readOnly
+                  value={recoveryLinkBanner.url}
+                  className="flex-1 min-w-[220px] rounded border border-neutral-300 bg-white px-2.5 py-1.5 font-mono text-[11px]"
+                />
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(recoveryLinkBanner.url);
+                    setCopiedRecoveryUrl(true);
+                    setTimeout(() => setCopiedRecoveryUrl(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1 rounded bg-neutral-950 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-800"
+                >
+                  {copiedRecoveryUrl ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy Recovery Link
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
+
           {event.status === "draft" && editingImport ? (
             <div className="space-y-4">
               <CsvParticipantImporter
@@ -809,15 +896,28 @@ export function EventDashboardClient({
                           )}
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleRegenerateCode(p)}
-                            disabled={busyAction !== ""}
-                            className="inline-flex items-center gap-1 rounded border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
-                          >
-                            <KeyRound className="h-3 w-3" />
-                            Regenerate code
-                          </button>
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            {event.status === "active" && p.hasDrawn && (
+                              <button
+                                type="button"
+                                onClick={() => handleGenerateRecoveryLink(p)}
+                                disabled={busyAction !== ""}
+                                className="inline-flex items-center gap-1 rounded border border-neutral-900 bg-neutral-950 px-2.5 py-1 text-xs font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                Recovery link
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRegenerateCode(p)}
+                              disabled={busyAction !== ""}
+                              className="inline-flex items-center gap-1 rounded border border-neutral-300 px-2.5 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-50 disabled:opacity-50"
+                            >
+                              <KeyRound className="h-3 w-3" />
+                              Regenerate code
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}

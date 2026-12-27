@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { appsScriptClient, BackendError } from "@/lib/apps-script";
 import { DEFAULT_TEXT_CONFIG, DEFAULT_THEME_CONFIG } from "@/lib/constants";
+import {
+  unsealOneTimeRecoveryLinkToken,
+  verifyOneTimeRecoverySecret,
+} from "@/lib/crypto";
 import { getParticipantRecoverySession } from "@/lib/session";
 import { validateTextConfig, validateThemeConfig } from "@/lib/validation";
 import { ParticipantDrawView } from "@/components/ParticipantDrawView";
@@ -30,10 +34,13 @@ export async function generateMetadata({
 
 export default async function PublicDrawPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ recovery?: string }>;
 }) {
   const { slug } = await params;
+  const query = await searchParams;
 
   let publicEvent;
   try {
@@ -62,6 +69,16 @@ export default async function PublicDrawPage({
     identifier: string;
   } | null = null;
 
+  let recoveryLinkInfo: {
+    status: "valid" | "used_or_expired";
+    token?: string;
+    participant?: {
+      participantId: string;
+      name: string;
+      identifier: string;
+    };
+  } | null = null;
+
   if (publicEvent.status === "active") {
     const recovery = await getParticipantRecoverySession(slug);
     if (recovery && recovery.eventId === publicEvent.eventId) {
@@ -87,8 +104,56 @@ export default async function PublicDrawPage({
           };
         }
       } catch {
-        // Stale or deleted participant/event — ignore recovery token
         recognizedParticipant = null;
+      }
+    }
+
+    const rawRecoveryParam =
+      typeof query.recovery === "string" ? query.recovery.trim() : "";
+    if (rawRecoveryParam) {
+      const link = unsealOneTimeRecoveryLinkToken(rawRecoveryParam, slug);
+      if (!link || link.eventId !== publicEvent.eventId) {
+        if (!recognizedParticipant) {
+          recoveryLinkInfo = { status: "used_or_expired" };
+        }
+      } else {
+        try {
+          const record = await appsScriptClient.getParticipantForDraw({
+            slug,
+            participantId: link.participantId,
+          });
+          const validLink =
+            record.status === "active" &&
+            record.hasDrawn &&
+            verifyOneTimeRecoverySecret(
+              link.eventId,
+              link.participantId,
+              link.oneTimeSecret,
+              record.accessCodeHash
+            );
+
+          if (validLink) {
+            recoveryLinkInfo = {
+              status: "valid",
+              token: rawRecoveryParam,
+              participant: {
+                participantId: link.participantId,
+                name: record.participantName || link.participantName,
+                identifier:
+                  record.participantIdentifier ??
+                  link.participantIdentifier ??
+                  "",
+              },
+            };
+          } else if (
+            !recognizedParticipant ||
+            recognizedParticipant.participantId !== link.participantId
+          ) {
+            recoveryLinkInfo = { status: "used_or_expired" };
+          }
+        } catch {
+          recoveryLinkInfo = { status: "used_or_expired" };
+        }
       }
     }
   }
@@ -115,6 +180,7 @@ export default async function PublicDrawPage({
           themeConfig={safeTheme}
           textConfig={safeText}
           recognizedParticipant={recognizedParticipant}
+          recoveryLinkInfo={recoveryLinkInfo}
         />
       </div>
     </main>

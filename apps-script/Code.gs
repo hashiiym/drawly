@@ -1279,7 +1279,7 @@ function handleCompleteDraw(data) {
 
     throw createAppError(
       "ALREADY_DRAWN",
-      "This participant has already completed their draw. Result recovery is disabled when access codes are turned off.",
+      "You have already completed your draw. To view your result again, open this link in the same browser you originally used, or ask the organizer for a one-time recovery link.",
       403
     );
   }

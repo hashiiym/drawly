@@ -8,6 +8,7 @@ import {
   timingSafeEqual,
 } from "crypto";
 import type {
+  OneTimeRecoveryLinkPayload,
   OrganizerSession,
   ParticipantRecoverySession,
 } from "../types/drawly";
@@ -195,6 +196,95 @@ export function unsealParticipantRecoveryToken(
       parsed.eventSlug !== expectedSlug ||
       !parsed.participantId ||
       !parsed.drawnAt
+    ) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function generateOneTimeRecoverySecret(): string {
+  return randomBytes(18).toString("base64url");
+}
+
+export function hashOneTimeRecoverySecret(
+  eventId: string,
+  participantId: string,
+  secretToken: string
+): string {
+  const secret = getRequiredSecret("ACCESS_CODE_HASH_SECRET");
+  return createHmac("sha256", secret)
+    .update(`REC1:${eventId}:${participantId}:${secretToken}`, "utf8")
+    .digest("hex");
+}
+
+export function verifyOneTimeRecoverySecret(
+  eventId: string,
+  participantId: string,
+  candidateSecret: string,
+  expectedHash: string
+): boolean {
+  if (!candidateSecret || !expectedHash) return false;
+  const candidateHash = hashOneTimeRecoverySecret(
+    eventId,
+    participantId,
+    candidateSecret
+  );
+  const a = Buffer.from(candidateHash, "hex");
+  const b = Buffer.from(expectedHash, "hex");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+export function sealOneTimeRecoveryLinkToken(
+  payload: OneTimeRecoveryLinkPayload
+): string {
+  const key = deriveAesKey(
+    `${getRequiredSecret("SESSION_SECRET")}:one-time-recovery-link`
+  );
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const plaintext = Buffer.from(JSON.stringify(payload), "utf8");
+  const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `${iv.toString("base64url")}.${tag.toString("base64url")}.${encrypted.toString("base64url")}`;
+}
+
+export function unsealOneTimeRecoveryLinkToken(
+  token: string,
+  expectedSlug: string
+): OneTimeRecoveryLinkPayload | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const [ivB64, tagB64, dataB64] = parts;
+    const key = deriveAesKey(
+      `${getRequiredSecret("SESSION_SECRET")}:one-time-recovery-link`
+    );
+    const iv = Buffer.from(ivB64, "base64url");
+    const tag = Buffer.from(tagB64, "base64url");
+    const encrypted = Buffer.from(dataB64, "base64url");
+    const decipher = createDecipheriv("aes-256-gcm", key, iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([
+      decipher.update(encrypted),
+      decipher.final(),
+    ]);
+    const parsed = JSON.parse(
+      decrypted.toString("utf8")
+    ) as OneTimeRecoveryLinkPayload;
+    if (!parsed || typeof parsed.exp !== "number" || Date.now() > parsed.exp) {
+      return null;
+    }
+    if (
+      !parsed.eventId ||
+      !parsed.eventSlug ||
+      parsed.eventSlug !== expectedSlug ||
+      !parsed.participantId ||
+      !parsed.ownerRef ||
+      !parsed.oneTimeSecret
     ) {
       return null;
     }

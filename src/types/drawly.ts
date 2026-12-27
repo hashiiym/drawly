@@ -74,6 +74,17 @@ export interface ParticipantRecoverySession {
   exp: number;
 }
 
+export interface OneTimeRecoveryLinkPayload {
+  eventId: string;
+  eventSlug: string;
+  participantId: string;
+  participantName: string;
+  participantIdentifier: string;
+  ownerRef: string;
+  oneTimeSecret: string;
+  exp: number;
+}
+
 export interface DrawEvent {
   eventId: string;
   organizerId: string;

@@ -191,6 +191,15 @@ export async function POST(
         eventId: participantRecord.eventId,
         participantId,
       });
+    } else if (participantRecord.hasDrawn) {
+      return NextResponse.json(
+        {
+          error:
+            "You have already completed your draw. To view your result again, open this link in the same browser you originally used, or ask the organizer for a one-time recovery link.",
+          code: "ALREADY_DRAWN",
+        },
+        { status: 403 }
+      );
     }
 
     // Verified participants may retrieve their existing result; unverified groups cannot recover by name alone from another browser.
@@ -216,6 +225,16 @@ export async function POST(
     }
     return response;
   } catch (err) {
+    if (err instanceof BackendError && err.code === "ALREADY_DRAWN") {
+      return NextResponse.json(
+        {
+          error:
+            "You have already completed your draw. To view your result again, open this link in the same browser you originally used, or ask the organizer for a one-time recovery link.",
+          code: "ALREADY_DRAWN",
+        },
+        { status: 403 }
+      );
+    }
     if (
       err instanceof BackendError &&
       (err.code === "RECOVERY_TOKEN_INVALID" || err.status === 404)

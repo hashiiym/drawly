@@ -21,14 +21,19 @@ import {
 import {
   generateAccessCode,
   generateEventSlug,
+  generateOneTimeRecoverySecret,
   getParticipantRecoveryCookieName,
   hashAccessCode,
+  hashOneTimeRecoverySecret,
+  sealOneTimeRecoveryLinkToken,
   sealParticipantRecoveryToken,
   sealSessionToken,
   signAppsScriptPayload,
+  unsealOneTimeRecoveryLinkToken,
   unsealParticipantRecoveryToken,
   unsealSessionToken,
   verifyAccessCodeHash,
+  verifyOneTimeRecoverySecret,
 } from "../src/lib/crypto";
 import {
   getContrastRatio,
@@ -258,6 +263,49 @@ test("Participant recovery token is event-scoped, tamper-proof, and expires clea
     exp: Date.now() - 1000,
   });
   assert.equal(unsealParticipantRecoveryToken(expired, "event-alpha-1111"), null);
+});
+
+test("Single-use organizer recovery link token verifies secret hash, isolates events, and rejects reuse", () => {
+  const secret = generateOneTimeRecoverySecret();
+  const storedHash = hashOneTimeRecoverySecret("evt_1", "prt_7", secret);
+
+  assert.equal(
+    verifyOneTimeRecoverySecret("evt_1", "prt_7", secret, storedHash),
+    true
+  );
+  assert.equal(
+    verifyOneTimeRecoverySecret("evt_1", "prt_8", secret, storedHash),
+    false
+  );
+
+  // Consuming rotates the stored hash
+  const consumedHash = hashOneTimeRecoverySecret(
+    "evt_1",
+    "prt_7",
+    `CONSUMED:${generateOneTimeRecoverySecret()}`
+  );
+  assert.equal(
+    verifyOneTimeRecoverySecret("evt_1", "prt_7", secret, consumedHash),
+    false
+  );
+
+  const sealed = sealOneTimeRecoveryLinkToken({
+    eventId: "evt_1",
+    eventSlug: "my-event-abcd",
+    participantId: "prt_7",
+    participantName: "Arjun",
+    participantIdentifier: "02",
+    ownerRef: "org_1",
+    oneTimeSecret: secret,
+    exp: Date.now() + 60_000,
+  });
+
+  const unsealed = unsealOneTimeRecoveryLinkToken(sealed, "my-event-abcd");
+  assert.ok(unsealed);
+  assert.equal(unsealed.participantId, "prt_7");
+  assert.equal(unsealed.oneTimeSecret, secret);
+
+  assert.equal(unsealOneTimeRecoveryLinkToken(sealed, "other-event"), null);
 });
 
 test("Appearance validation blocks unsafe URLs and preserves readable contrast", () => {
