@@ -22,7 +22,10 @@ export async function GET(
   try {
     const { slug } = await context.params;
     const event = await appsScriptClient.getPublicEventBySlug(slug);
-    return NextResponse.json({ event });
+    return NextResponse.json(
+      { event },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (err) {
     return handleApiError(err);
   }

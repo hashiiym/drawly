@@ -109,6 +109,10 @@ function dispatchAction(action, data) {
       return handleSearchParticipants(data);
     case "getParticipantForDraw":
       return handleGetParticipantForDraw(data);
+    case "recordFailedDrawAttempt":
+      return handleRecordFailedDrawAttempt(data);
+    case "clearFailedDrawAttempts":
+      return handleClearFailedDrawAttempts(data);
     case "completeDraw":
       return withScriptLock(function () {
         return handleCompleteDraw(data);
@@ -540,6 +544,24 @@ function handleUpdateParticipant(data) {
 
   if (targetIndex === -1) {
     throw createAppError("NOT_FOUND", "Participant not found in this event.", 404);
+  }
+
+  var nextNameKey = sanitizeSheetText(data.name).toLowerCase();
+  var nextIdKey = sanitizeSheetText(data.identifier || "").toLowerCase();
+  for (var j = 0; j < participantRows.length; j++) {
+    if (j === targetIndex || String(participantRows[j][1]) !== String(data.eventId)) {
+      continue;
+    }
+    if (
+      String(participantRows[j][2]).toLowerCase() === nextNameKey &&
+      String(participantRows[j][3] || "").toLowerCase() === nextIdKey
+    ) {
+      throw createAppError(
+        "DUPLICATE_PARTICIPANT",
+        "Another participant with that exact name and identifier already exists.",
+        409
+      );
+    }
   }
 
   var row = participantRows[targetIndex].slice();
@@ -1100,6 +1122,11 @@ function handleGetParticipantForDraw(data) {
     }
   }
 
+  var cache = CacheService.getScriptCache();
+  var lockKey = "draw_lock_" + eventId + "_" + String(foundParticipant[0]);
+  var failCount = Number(cache.get(lockKey) || "0");
+  var lockedOut = verificationEnabled && failCount >= 8;
+
   return {
     eventId: eventId,
     status: status,
@@ -1107,7 +1134,25 @@ function handleGetParticipantForDraw(data) {
     participantId: String(foundParticipant[0]),
     accessCodeHash: String(foundParticipant[4] || ""),
     hasDrawn: hasDrawn,
+    lockedOut: lockedOut,
+    retryAfterSeconds: lockedOut ? 900 : 0,
   };
+}
+
+function handleRecordFailedDrawAttempt(data) {
+  var cache = CacheService.getScriptCache();
+  var lockKey = "draw_lock_" + String(data.eventId || "") + "_" + String(data.participantId || "");
+  var current = Number(cache.get(lockKey) || "0");
+  var next = current + 1;
+  cache.put(lockKey, String(next), 900);
+  return { failedAttempts: next, lockedOut: next >= 8 };
+}
+
+function handleClearFailedDrawAttempts(data) {
+  var cache = CacheService.getScriptCache();
+  var lockKey = "draw_lock_" + String(data.eventId || "") + "_" + String(data.participantId || "");
+  cache.remove(lockKey);
+  return { cleared: true };
 }
 
 function handleCompleteDraw(data) {

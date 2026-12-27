@@ -61,16 +61,17 @@ export async function POST(
     }
 
     if (participantRecord.verificationEnabled) {
-      const attemptLimit = checkRateLimit(lockoutKey, 8, 15 * 60_000);
-      if (!attemptLimit.allowed) {
+      if (participantRecord.lockedOut) {
         return NextResponse.json(
           {
             error:
-              "Too many verification attempts for this participant. Please wait before trying again or contact the organizer.",
+              "Too many invalid access code attempts for this participant. Please wait 15 minutes or contact the organizer.",
           },
           {
             status: 429,
-            headers: { "Retry-After": String(attemptLimit.retryAfterSeconds) },
+            headers: {
+              "Retry-After": String(participantRecord.retryAfterSeconds || 900),
+            },
           }
         );
       }
@@ -90,11 +91,37 @@ export async function POST(
       );
 
       if (!valid) {
+        const attemptLimit = checkRateLimit(lockoutKey, 8, 15 * 60_000);
+        const distributedLock = await appsScriptClient.recordFailedDrawAttempt({
+          eventId: participantRecord.eventId,
+          participantId,
+        });
+        if (!attemptLimit.allowed || distributedLock.lockedOut) {
+          return NextResponse.json(
+            {
+              error:
+                "Too many invalid access code attempts for this participant. Please wait 15 minutes or contact the organizer.",
+            },
+            {
+              status: 429,
+              headers: {
+                "Retry-After": String(
+                  Math.max(attemptLimit.retryAfterSeconds, 900)
+                ),
+              },
+            }
+          );
+        }
         return NextResponse.json(
           { error: "Invalid access code. Please check your code and try again." },
           { status: 403 }
         );
       }
+
+      await appsScriptClient.clearFailedDrawAttempts({
+        eventId: participantRecord.eventId,
+        participantId,
+      });
     }
 
     // Verified participants may retrieve their existing result; unverified groups cannot recover by name alone.

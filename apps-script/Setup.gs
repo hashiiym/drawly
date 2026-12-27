@@ -125,3 +125,44 @@ function initializeDatabase() {
   SpreadsheetApp.flush();
   return "Drawly Google Sheets database initialized successfully.";
 }
+
+/**
+ * Safe diagnostic check (never logs secret values).
+ * Run from Apps Script editor to verify Script Properties and sheet initialization.
+ */
+function verifyAppsScriptConfig() {
+  var props = PropertiesService.getScriptProperties();
+  var hmac = props.getProperty("APPS_SCRIPT_HMAC_SECRET");
+  var ssId = props.getProperty("SPREADSHEET_ID");
+  var trimmedHmac = hmac ? String(hmac).trim() : "";
+
+  var ss = null;
+  var spreadsheetError = null;
+  try {
+    ss = getDatabaseSpreadsheet();
+  } catch (err) {
+    spreadsheetError = err && err.message ? err.message : "Spreadsheet error";
+  }
+
+  var sheets = {};
+  if (ss) {
+    var names = Object.keys(SHEET_DEFINITIONS);
+    for (var i = 0; i < names.length; i++) {
+      var sheet = ss.getSheetByName(names[i]);
+      sheets[names[i]] = sheet
+        ? { exists: true, rows: sheet.getLastRow() }
+        : { exists: false };
+    }
+  }
+
+  var status = {
+    hasHmacSecret: trimmedHmac.length >= 16,
+    hmacSecretLength: trimmedHmac.length,
+    hasSpreadsheetIdProperty: Boolean(ssId && String(ssId).trim() !== ""),
+    spreadsheetAccessible: Boolean(ss),
+    spreadsheetError: spreadsheetError,
+    sheets: sheets,
+  };
+  Logger.log(JSON.stringify(status, null, 2));
+  return status;
+}

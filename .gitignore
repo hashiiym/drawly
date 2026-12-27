@@ -1,8 +1,11 @@
 node_modules/
 .next/
 .test-dist/
+.vercel/
 .env
 .env.local
 .env*.local
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel

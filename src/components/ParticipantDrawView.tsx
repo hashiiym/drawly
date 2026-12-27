@@ -290,6 +290,7 @@ export function ParticipantDrawView({
 
         {showResultScreen ? (
           <div
+            aria-live="polite"
             className={`animate-drawly-reveal flex flex-col ${alignClass} space-y-6 py-4`}
           >
             <div className="space-y-2 w-full">
@@ -345,6 +346,7 @@ export function ParticipantDrawView({
                   />
                   <input
                     type="text"
+                    aria-label={textConfig.searchPlaceholder || "Search your name"}
                     value={isPreview ? "Muhammed Hashim" : query}
                     readOnly={isPreview}
                     onChange={(e) => {
@@ -470,6 +472,7 @@ export function ParticipantDrawView({
                     />
                     <input
                       type="text"
+                      aria-label="Private access code"
                       value={isPreview ? "A7K9M2" : accessCode}
                       readOnly={isPreview}
                       onChange={(e) => setAccessCode(e.target.value)}
@@ -488,7 +491,9 @@ export function ParticipantDrawView({
               )}
 
               {error && (
-                <p className="text-xs text-red-500 font-medium">{error}</p>
+                <p role="alert" className="text-xs text-red-500 font-medium">
+                  {error}
+                </p>
               )}
 
               <button

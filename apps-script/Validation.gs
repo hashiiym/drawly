@@ -35,7 +35,8 @@ function bytesToHex(bytes) {
 
 function verifySignedRequest(bodyObj) {
   var props = PropertiesService.getScriptProperties();
-  var secret = props.getProperty("APPS_SCRIPT_HMAC_SECRET");
+  var rawSecret = props.getProperty("APPS_SCRIPT_HMAC_SECRET");
+  var secret = rawSecret ? String(rawSecret).trim() : "";
   if (!secret || secret.length < 16) {
     throw createAppError("MISCONFIGURED", "Apps Script HMAC secret is not set.", 500);
   }
@@ -67,11 +68,7 @@ function verifySignedRequest(bodyObj) {
   }
 
   var message = action + "." + timestamp + "." + nonce + "." + JSON.stringify(data);
-  var rawSig = Utilities.computeHmacSha256Signature(
-    message,
-    secret,
-    Utilities.Charset.UTF_8
-  );
+  var rawSig = Utilities.computeHmacSha256Signature(message, secret);
   var expectedHex = bytesToHex(rawSig);
 
   if (!constantTimeEquals(expectedHex, signature.toLowerCase())) {

@@ -39,7 +39,7 @@ interface PublicCacheEntry {
 }
 
 const publicEventCache = new Map<string, PublicCacheEntry>();
-const PUBLIC_CACHE_TTL_MS = 15_000;
+const PUBLIC_CACHE_TTL_MS = 5_000;
 
 export function invalidatePublicEventCache(slug?: string): void {
   if (slug) {
@@ -205,7 +205,12 @@ export const appsScriptClient = {
     eventDate: string;
     verificationEnabled: boolean;
   }) {
-    return callAppsScript<{ event: DrawEvent }>("updateEventDetails", input);
+    return callAppsScript<{ event: DrawEvent }>("updateEventDetails", input).then(
+      (res) => {
+        invalidatePublicEventCache(res.event.eventSlug);
+        return res;
+      }
+    );
   },
 
   replaceParticipants(input: {
@@ -363,7 +368,38 @@ export const appsScriptClient = {
       participantId: string;
       accessCodeHash: string;
       hasDrawn: boolean;
+      lockedOut?: boolean;
+      retryAfterSeconds?: number;
     }>("getParticipantForDraw", input);
+  },
+
+  async recordFailedDrawAttempt(input: {
+    eventId: string;
+    participantId: string;
+  }): Promise<{ failedAttempts: number; lockedOut: boolean }> {
+    try {
+      return await callAppsScript<{
+        failedAttempts: number;
+        lockedOut: boolean;
+      }>("recordFailedDrawAttempt", input, 0);
+    } catch {
+      return { failedAttempts: 0, lockedOut: false };
+    }
+  },
+
+  async clearFailedDrawAttempts(input: {
+    eventId: string;
+    participantId: string;
+  }): Promise<void> {
+    try {
+      await callAppsScript<{ cleared: boolean }>(
+        "clearFailedDrawAttempts",
+        input,
+        0
+      );
+    } catch {
+      // ignore non-critical cleanup failure
+    }
   },
 
   completeDraw(input: {

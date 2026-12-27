@@ -482,7 +482,7 @@ export function EventDashboardClient({
 
       {/* Tabs */}
       <div className="border-b border-neutral-200">
-        <nav className="flex gap-6 overflow-x-auto">
+        <nav role="tablist" aria-label="Event sections" className="flex gap-6 overflow-x-auto">
           {(
             [
               ["overview", "Overview"],
@@ -494,6 +494,8 @@ export function EventDashboardClient({
             <button
               key={id}
               type="button"
+              role="tab"
+              aria-selected={tab === id}
               onClick={() => setTab(id)}
               className={`border-b-2 pb-3 text-sm font-medium whitespace-nowrap transition-colors ${
                 tab === id
@@ -1046,7 +1048,11 @@ export function EventDashboardClient({
 
       {/* Confirmation Modal */}
       {confirmModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+        >
           <div className="w-full max-w-md rounded-lg border border-neutral-200 bg-white p-6 space-y-4 shadow-lg">
             <div className="flex items-start gap-3">
               <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
