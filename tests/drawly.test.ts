@@ -238,6 +238,13 @@ test("Appearance validation blocks unsafe URLs and preserves readable contrast",
     logoUrl: "",
   });
   assert.equal(theme.backgroundColor, "#111111");
+  assert.equal(theme.showDrawlyPromotion, true);
+
+  const optedOutTheme = validateThemeConfig({
+    ...theme,
+    showDrawlyPromotion: false,
+  });
+  assert.equal(optedOutTheme.showDrawlyPromotion, false);
 
   const ratio = getContrastRatio("#FFFFFF", "#FFFFFF");
   assert.equal(ratio, 1);

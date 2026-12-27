@@ -70,6 +70,7 @@ export function AppearanceEditor({
       setThemeConfig({
         ...THEME_PRESETS[preset].theme,
         logoUrl: themeConfig.logoUrl,
+        showDrawlyPromotion: themeConfig.showDrawlyPromotion !== false,
       });
     }
   }
@@ -317,6 +318,28 @@ export function AppearanceEditor({
               className="w-full rounded-md border border-neutral-300 bg-white px-2.5 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
             />
           </div>
+
+          <label className="flex items-start justify-between gap-3 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2.5 cursor-pointer">
+            <span className="space-y-0.5">
+              <span className="block text-xs font-medium text-neutral-900">
+                Show Drawly promotion on result screen
+              </span>
+              <span className="block text-[11px] text-neutral-500">
+                Displays a minimal Drawly invitation below the Done button.
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={themeConfig.showDrawlyPromotion !== false}
+              onChange={(e) =>
+                setThemeConfig((prev) => ({
+                  ...prev,
+                  showDrawlyPromotion: e.target.checked,
+                }))
+              }
+              className="mt-0.5 h-4 w-4 accent-neutral-950"
+            />
+          </label>
         </div>
 
         {/* Text Customization */}

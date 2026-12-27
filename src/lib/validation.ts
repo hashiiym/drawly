@@ -163,6 +163,7 @@ export function validateThemeConfig(raw: unknown): ThemeConfig {
     appearance,
     textAlign,
     logoUrl,
+    showDrawlyPromotion: input.showDrawlyPromotion !== false,
   };
 }
 

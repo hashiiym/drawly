@@ -32,6 +32,7 @@ export interface ThemeConfig {
   appearance: ThemeMode;
   textAlign: TextAlignment;
   logoUrl: string;
+  showDrawlyPromotion?: boolean;
 }
 
 export interface TextConfig {

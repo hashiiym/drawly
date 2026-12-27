@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Lock, Search, X } from "lucide-react";
 import { BORDER_RADIUS_MAP, FONT_FAMILY_OPTIONS } from "@/lib/constants";
 import { getReadableForeground } from "@/lib/validation";
+import { BrandLogo } from "@/components/BrandLogo";
 import type {
   EventStatus,
   PublicParticipantMatch,
@@ -64,7 +65,10 @@ export function ParticipantDrawView({
     themeConfig.buttonColor,
     themeConfig.buttonTextColor
   );
-  const isDarkSurface = themeConfig.appearance === "dark";
+  const isDarkSurface =
+    themeConfig.appearance === "dark" ||
+    getReadableForeground(themeConfig.backgroundColor, "#151515") === "#FFFFFF";
+  const showPromotion = themeConfig.showDrawlyPromotion !== false;
   const subtleBorder = isDarkSurface
     ? "rgba(255,255,255,0.16)"
     : "rgba(17,17,17,0.14)";
@@ -341,6 +345,81 @@ export function ParticipantDrawView({
             >
               {textConfig.doneButtonText || "Done"}
             </button>
+
+            {showPromotion && (
+              <aside
+                aria-label="About Drawly"
+                className={`w-full mt-4 pt-6 border-t flex flex-col ${alignClass}`}
+                style={{ borderColor: subtleBorder }}
+              >
+                <div
+                  className={`w-full border p-5 space-y-3 transition-colors duration-150 flex flex-col ${alignClass}`}
+                  style={{
+                    borderColor: subtleBorder,
+                    borderRadius,
+                    backgroundColor: inputBg,
+                  }}
+                >
+                  <BrandLogo
+                    variant="lockup"
+                    surface={isDarkSurface ? "dark" : "light"}
+                    width={112}
+                  />
+
+                  <div className="space-y-1.5">
+                    <h2
+                      className="text-sm font-semibold tracking-tight"
+                      style={{ color: themeConfig.primaryColor || safeTextColor }}
+                    >
+                      Your event. Your people. Your draw.
+                    </h2>
+                    <p
+                      className="text-xs leading-relaxed"
+                      style={{ color: mutedText }}
+                    >
+                      Host fair, random name draws for any occasion. Create an
+                      event, share a link and let Drawly handle the rest.
+                    </p>
+                  </div>
+
+                  <div
+                    className={`w-full flex flex-wrap items-center gap-3 pt-1 ${
+                      themeConfig.textAlign === "center"
+                        ? "justify-center"
+                        : "justify-between"
+                    }`}
+                  >
+                    <a
+                      href="/create"
+                      onClick={(e) => {
+                        if (isPreview) e.preventDefault();
+                      }}
+                      style={{
+                        color: themeConfig.primaryColor || safeTextColor,
+                        borderColor: subtleBorder,
+                        borderRadius,
+                      }}
+                      className="group inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-all duration-150 hover:opacity-80"
+                    >
+                      <span>Create your own draw</span>
+                      <span
+                        aria-hidden="true"
+                        className="inline-block transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      >
+                        ↗
+                      </span>
+                    </a>
+
+                    <span
+                      className="text-[11px] font-medium tracking-wide"
+                      style={{ color: mutedText }}
+                    >
+                      Simple. Random. Fair.
+                    </span>
+                  </div>
+                </div>
+              </aside>
+            )}
           </div>
         ) : (
           (isPreview || status === "active") && (
